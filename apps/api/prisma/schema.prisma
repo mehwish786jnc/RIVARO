@@ -1,0 +1,386 @@
+// Rivaro — Prisma schema
+// Database: Supabase PostgreSQL. Identity is owned by Supabase Auth (auth.users);
+// UserProfile.id mirrors the Supabase user id. All domain data cascades from the
+// owning UserProfile, so deleting a profile removes every trace of their prep.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // DIRECT_URL is used by `prisma migrate` to bypass the pooler (Supabase).
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums (keep in sync with packages/shared/src/enums.ts)
+// ---------------------------------------------------------------------------
+
+enum SkillPriority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum TopicStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  NEEDS_REVISION
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  ABANDONED
+}
+
+enum JDSourceType {
+  PDF
+  DOCX
+  TEXT
+}
+
+enum AnalysisStatus {
+  PENDING
+  PROCESSING
+  COMPLETE
+  FAILED
+}
+
+// ---------------------------------------------------------------------------
+// Identity
+// ---------------------------------------------------------------------------
+
+model UserProfile {
+  id         String   @id // == Supabase auth.users.id (uuid)
+  email      String   @unique
+  fullName   String?
+  targetRole String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  jobDescriptions JobDescription[]
+  plans           PreparationPlan[]
+  assessments     Assessment[]
+  attempts        AssessmentAttempt[]
+  topicProgress   TopicProgress[]
+  recommendations RevisionRecommendation[]
+
+  @@map("user_profiles")
+}
+
+// ---------------------------------------------------------------------------
+// Job description + AI analysis
+// ---------------------------------------------------------------------------
+
+model JobDescription {
+  id            String       @id @default(cuid())
+  ownerId       String
+  owner         UserProfile  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title         String?
+  company       String?
+  sourceType    JDSourceType
+  rawText       String       @db.Text
+  fileName      String?
+  fileSize      Int?
+  interviewDate DateTime?
+  dailyHours    Float?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  analysis JDAnalysis?
+  plan     PreparationPlan?
+
+  @@index([ownerId])
+  @@map("job_descriptions")
+}
+
+model JDAnalysis {
+  id               String         @id @default(cuid())
+  jobDescriptionId String         @unique
+  jobDescription   JobDescription @relation(fields: [jobDescriptionId], references: [id], onDelete: Cascade)
+  status           AnalysisStatus @default(PENDING)
+  jobTitle         String?
+  experienceYears  String?
+  summary          String?        @db.Text
+  responsibilities Json           @default("[]") // string[]
+  competencies     Json           @default("[]") // string[]
+  interviewTopics  Json           @default("[]") // inferred topics, distinct from explicit skills
+  model            String? // which AI model produced this
+  rawResponse      Json? // raw model output, retained for debugging
+  approved         Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  skills Skill[]
+
+  @@map("jd_analyses")
+}
+
+model Skill {
+  id         String        @id @default(cuid())
+  analysisId String
+  analysis   JDAnalysis    @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  name       String
+  priority   SkillPriority @default(MEDIUM)
+  weight     Float         @default(0) // importance %, all skills in an analysis sum to 100
+  isExplicit Boolean       @default(true) // explicitly in JD vs AI-inferred
+  category   String? // e.g. language | framework | cloud | system-design | database | preferred
+  order      Int           @default(0)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  topics Topic[]
+
+  @@index([analysisId])
+  @@map("skills")
+}
+
+// ---------------------------------------------------------------------------
+// Preparation plan (roadmap)
+// ---------------------------------------------------------------------------
+
+model PreparationPlan {
+  id               String         @id @default(cuid())
+  ownerId          String
+  owner            UserProfile    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  jobDescriptionId String         @unique
+  jobDescription   JobDescription @relation(fields: [jobDescriptionId], references: [id], onDelete: Cascade)
+  startDate        DateTime
+  interviewDate    DateTime
+  dailyHours       Float
+  totalDays        Int
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  days PreparationDay[]
+
+  @@index([ownerId])
+  @@map("preparation_plans")
+}
+
+model PreparationDay {
+  id           String          @id @default(cuid())
+  planId       String
+  plan         PreparationPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  dayNumber    Int
+  date         DateTime
+  focusSummary String?
+  createdAt    DateTime        @default(now())
+
+  dayTopics DayTopic[]
+
+  @@unique([planId, dayNumber])
+  @@index([planId])
+  @@map("preparation_days")
+}
+
+// Join: which topics are scheduled on which day.
+model DayTopic {
+  id      String         @id @default(cuid())
+  dayId   String
+  day     PreparationDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  topicId String
+  topic   Topic          @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  order   Int            @default(0)
+
+  @@unique([dayId, topicId])
+  @@index([topicId])
+  @@map("day_topics")
+}
+
+// ---------------------------------------------------------------------------
+// Topics / learning content
+// ---------------------------------------------------------------------------
+
+model Topic {
+  id                 String        @id @default(cuid())
+  skillId            String
+  skill              Skill         @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  name               String
+  overview           String?       @db.Text
+  priority           SkillPriority @default(MEDIUM)
+  difficulty         Difficulty    @default(MEDIUM)
+  estimatedMinutes   Int           @default(45)
+  learningObjectives Json          @default("[]") // string[]
+  order              Int           @default(0)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  subtopics   Subtopic[]
+  resources   LearningResource[]
+  assessments Assessment[]
+  progress    TopicProgress[]
+  dayTopics   DayTopic[]
+
+  @@index([skillId])
+  @@map("topics")
+}
+
+model Subtopic {
+  id      String @id @default(cuid())
+  topicId String
+  topic   Topic  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  name    String
+  order   Int    @default(0)
+
+  @@index([topicId])
+  @@map("subtopics")
+}
+
+model LearningResource {
+  id        String   @id @default(cuid())
+  topicId   String
+  topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  kind      String // overview | definition | explanation | example | scenario | questions | revision
+  title     String?
+  content   String   @db.Text
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([topicId])
+  @@map("learning_resources")
+}
+
+model TopicProgress {
+  id          String      @id @default(cuid())
+  ownerId     String
+  owner       UserProfile @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  topicId     String
+  topic       Topic       @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  status      TopicStatus @default(NOT_STARTED)
+  completedAt DateTime?
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([ownerId, topicId])
+  @@index([ownerId])
+  @@map("topic_progress")
+}
+
+// ---------------------------------------------------------------------------
+// Assessments
+// ---------------------------------------------------------------------------
+
+model Assessment {
+  id            String      @id @default(cuid())
+  ownerId       String
+  owner         UserProfile @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  topicId       String
+  topic         Topic       @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  title         String?
+  questionCount Int         @default(15)
+  passThreshold Float       @default(85)
+  model         String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  questions Question[]
+  attempts  AssessmentAttempt[]
+
+  @@index([ownerId])
+  @@index([topicId])
+  @@map("assessments")
+}
+
+model Question {
+  id                 String     @id @default(cuid())
+  assessmentId       String
+  assessment         Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  text               String     @db.Text
+  difficulty         Difficulty
+  relatedTopic       String?
+  realWorldRelevance String?    @db.Text
+  explanation        String     @db.Text // explanation of the correct answer
+  order              Int        @default(0)
+  createdAt          DateTime   @default(now())
+
+  options     AnswerOption[]
+  userAnswers UserAnswer[]
+
+  @@index([assessmentId])
+  @@map("questions")
+}
+
+model AnswerOption {
+  id         String  @id @default(cuid())
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  label      String // "A" | "B" | "C" | "D"
+  text       String  @db.Text
+  isCorrect  Boolean @default(false) // NEVER serialized to pre-submit question APIs
+  rationale  String? @db.Text // why this option is right/wrong
+  order      Int     @default(0)
+
+  userAnswers UserAnswer[]
+
+  @@index([questionId])
+  @@map("answer_options")
+}
+
+model AssessmentAttempt {
+  id             String        @id @default(cuid())
+  assessmentId   String
+  assessment     Assessment    @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  ownerId        String
+  owner          UserProfile   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  status         AttemptStatus @default(IN_PROGRESS)
+  attemptNumber  Int           @default(1)
+  totalQuestions Int
+  correctCount   Int?
+  score          Float?
+  passed         Boolean?
+  startedAt      DateTime      @default(now())
+  submittedAt    DateTime?
+
+  answers         UserAnswer[]
+  recommendations RevisionRecommendation[]
+
+  @@index([assessmentId])
+  @@index([ownerId])
+  @@map("assessment_attempts")
+}
+
+model UserAnswer {
+  id               String            @id @default(cuid())
+  attemptId        String
+  attempt          AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId       String
+  question         Question          @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedOptionId String?
+  selectedOption   AnswerOption?     @relation(fields: [selectedOptionId], references: [id], onDelete: SetNull)
+  isCorrect        Boolean?
+  markedForReview  Boolean           @default(false)
+  updatedAt        DateTime          @updatedAt
+
+  @@unique([attemptId, questionId])
+  @@index([questionId])
+  @@index([selectedOptionId])
+  @@map("user_answers")
+}
+
+model RevisionRecommendation {
+  id        String             @id @default(cuid())
+  ownerId   String
+  owner     UserProfile        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  attemptId String?
+  attempt   AssessmentAttempt? @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  topicId   String?
+  reason    String             @db.Text
+  content   String?            @db.Text
+  resolved  Boolean            @default(false)
+  createdAt DateTime           @default(now())
+
+  @@index([ownerId])
+  @@index([attemptId])
+  @@map("revision_recommendations")
+}
