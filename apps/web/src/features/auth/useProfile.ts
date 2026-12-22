@@ -9,6 +9,9 @@ export function useProfile() {
   return useQuery({
     queryKey: ['profile'],
     enabled: isAuthenticated,
+    // Tolerate brief API cold-starts: retry a few times with backoff.
+    retry: 3,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 5000),
     queryFn: async () => {
       const { data } = await api.get<{ user: UserProfile }>('/auth/me');
       return data.user;

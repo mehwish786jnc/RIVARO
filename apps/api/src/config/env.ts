@@ -3,6 +3,11 @@ import { z } from 'zod';
 
 loadEnv();
 
+/** Treat empty-string env vars as "not set" so optional fields fall back cleanly. */
+const cleanedEnv: Record<string, string | undefined> = Object.fromEntries(
+  Object.entries(process.env).map(([k, v]) => [k, v === '' ? undefined : v]),
+);
+
 /**
  * Centralized, validated environment configuration.
  * The process refuses to start if required variables are missing or malformed,
@@ -37,7 +42,7 @@ const EnvSchema = z.object({
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
 });
 
-const parsed = EnvSchema.safeParse(process.env);
+const parsed = EnvSchema.safeParse(cleanedEnv);
 
 if (!parsed.success) {
   const issues = parsed.error.issues

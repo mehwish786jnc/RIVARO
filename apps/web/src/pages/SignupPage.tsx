@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { AuthShell } from '@/features/auth/AuthShell';
 import { SignupSchema, type SignupValues } from '@/features/auth/schemas';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { GoogleAuthButton } from '@/features/auth/GoogleAuthButton';
 import { supabase } from '@/lib/supabase';
 import { Alert } from '@/components/Alert';
 
@@ -67,6 +68,7 @@ export function SignupPage() {
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         {formError ? <Alert variant="error">{formError}</Alert> : null}
+        <GoogleAuthButton label="Sign up with Google" />
         <div>
           <label className="label" htmlFor="fullName">
             Full name

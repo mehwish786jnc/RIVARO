@@ -3,6 +3,7 @@ import type { UserProfile } from '@prisma/client';
 import { supabaseAuth } from '../lib/supabase.js';
 import { prisma } from '../lib/prisma.js';
 import { ApiError } from '../lib/errors.js';
+import { logger } from '../lib/logger.js';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -36,6 +37,10 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
 
     const { data, error } = await supabaseAuth.auth.getUser(token);
     if (error || !data.user) {
+      logger.warn(
+        { reason: error?.message, status: error?.status },
+        'Token verification failed',
+      );
       throw ApiError.unauthorized('Invalid or expired session');
     }
 

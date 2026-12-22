@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -7,6 +7,9 @@
 @layer base {
   :root {
     color-scheme: dark;
+  }
+  html {
+    scroll-behavior: smooth;
   }
   html,
   body,
@@ -17,33 +20,106 @@
     @apply bg-ink-950 text-slate-200 antialiased;
     font-feature-settings: 'cv11', 'ss01';
   }
+
+  /* Display headings use the geometric grotesk for a cohesive HUD feel. */
+  h1, h2, h3, h4 {
+    font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  }
+
+  /* Refined dark scrollbar */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #05070d;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1b2335;
+    border-radius: 9999px;
+    border: 2px solid #05070d;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #283044;
+  }
+  ::selection {
+    background: rgba(0, 180, 255, 0.3);
+    color: #fff;
+  }
 }
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition
-      focus:outline-none focus:ring-2 focus:ring-brand-400/60 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-all duration-200
+      focus:outline-none focus:ring-2 focus:ring-brand-400/60 focus:ring-offset-2 focus:ring-offset-ink-950
+      disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-brand-gradient text-ink-950 shadow-glow-sm hover:brightness-110;
+    @apply btn bg-brand-gradient text-ink-950 shadow-glow-sm hover:shadow-glow hover:brightness-110 active:scale-[0.98];
   }
   .btn-secondary {
-    @apply btn border border-ink-600 bg-ink-800 text-slate-200 hover:border-brand-400/60 hover:text-white;
+    @apply btn border border-white/15 bg-white/[0.04] text-slate-200 backdrop-blur-md hover:border-brand-400/60 hover:text-white active:scale-[0.98];
   }
   .btn-ghost {
-    @apply btn text-slate-300 hover:bg-ink-800 hover:text-white;
+    @apply btn text-slate-300 hover:bg-white/[0.06] hover:text-white active:scale-[0.98];
   }
   .input {
-    @apply w-full rounded-lg border border-ink-600 bg-ink-900 px-3.5 py-2.5 text-sm text-slate-100
+    @apply w-full rounded-lg border border-white/[0.12] bg-white/[0.03] px-3.5 py-2.5 text-sm text-slate-100 backdrop-blur-sm transition-colors
       placeholder:text-slate-500 focus:border-brand-400 focus:outline-none focus:ring-1 focus:ring-brand-400;
   }
   .label {
     @apply mb-1.5 block text-sm font-medium text-slate-300;
   }
   .card {
-    @apply rounded-2xl border border-ink-700 bg-ink-900/70 p-6 shadow-lg backdrop-blur;
+    @apply rounded-2xl border border-white/10 bg-white/[0.035] p-6 shadow-lg backdrop-blur-xl;
+  }
+  .glass {
+    @apply border border-white/10 bg-white/[0.03] backdrop-blur-xl;
   }
   .field-error {
     @apply mt-1 text-xs text-red-400;
+  }
+  /* HUD micro-label — small uppercase tracked kicker used across the app. */
+  .hud-label {
+    @apply text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400;
+  }
+
+  /* Animated gradient text (shimmering brand sweep) */
+  .text-gradient {
+    @apply bg-brand-gradient bg-clip-text text-transparent;
+  }
+  .text-shimmer {
+    background-image: linear-gradient(
+      100deg,
+      #00b4ff 0%,
+      #7fdcff 25%,
+      #22d3ee 45%,
+      #ffffff 55%,
+      #22d3ee 65%,
+      #00b4ff 100%
+    );
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    @apply animate-shimmer;
+  }
+}
+
+@layer utilities {
+  .bg-grid {
+    background-image: var(--tw-gradient-grid, theme('backgroundImage.grid-faint'));
+    background-size: 44px 44px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

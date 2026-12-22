@@ -176,6 +176,8 @@ model PreparationDay {
   dayNumber    Int
   date         DateTime
   focusSummary String?
+  // Buffer day reserved for review / rest / catch-up (no new topics scheduled).
+  isBuffer     Boolean         @default(false)
   createdAt    DateTime        @default(now())
 
   dayTopics DayTopic[]

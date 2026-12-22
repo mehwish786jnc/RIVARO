@@ -38,7 +38,7 @@ rivaro/
 | Database  | Supabase PostgreSQL |
 | Auth      | Supabase Auth (browser) + API-side JWT verification |
 | AI        | Ollama (local dev) behind a swappable `AIProvider` interface |
-| Hosting   | Web → Cloudflare Pages · API → Render · DB → Supabase |
+| Hosting   | Docker (portable) — or Web → Cloudflare Pages · API → Render · DB → Supabase |
 
 ## Authentication model
 
@@ -77,6 +77,19 @@ pnpm dev            # api on :4000, web on :5173
 
 Open http://localhost:5173.
 
+## Run with Docker (portable)
+
+```bash
+cp apps/api/.env.example apps/api/.env        # fill DATABASE_URL, DIRECT_URL, SUPABASE_*
+export VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... VITE_API_BASE_URL=http://localhost:4000
+pnpm --filter @rivaro/api prisma:deploy       # apply migrations once
+docker compose up --build                     # api :4000, web :8080
+docker compose --profile ai up --build        # also start a local Ollama
+```
+
+Full details, including a managed-PaaS (Cloudflare/Render) alternative, are in
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
 ## Supabase setup (one-time)
 
 1. Create a project at supabase.com.
@@ -103,7 +116,15 @@ Open http://localhost:5173.
 ## Health checks
 
 - `GET /healthz` — liveness (process up)
-- `GET /readyz` — readiness (DB + AI reachability), used by Render
+- `GET /readyz` — readiness (DB + AI reachability)
+
+## Documentation
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — system shape, modules, data model, AI provider
+- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — Docker + managed-PaaS deployment
+- [`docs/TESTING.md`](docs/TESTING.md) — unit/E2E strategy + manual QA checklist
+- [`docs/PHASES.md`](docs/PHASES.md) — phased delivery plan (all phases ✅)
+- [`SECURITY.md`](SECURITY.md) — threat model, invariants, hardening checklist
 
 ## AI / Ollama
 
@@ -116,11 +137,15 @@ clear, retryable error.
 
 ## Status
 
-Built in phases (see [`docs/PHASES.md`](docs/PHASES.md)).
+Built in phases (see [`docs/PHASES.md`](docs/PHASES.md)) — **all phases complete**.
 
-- **Phase 1 ✅** — monorepo, Prisma schema, env validation, Supabase-Auth JWT verification,
-  auth UI (sign up / in / out / recovery), protected routes, profile, health checks, tests.
-- Phases 2–6 — JD analysis, roadmap, learning, assessments, dashboard, deployment.
+- **Phase 1 ✅** — monorepo, Prisma schema, env validation, Supabase-Auth JWT
+  verification, auth UI, protected routes, profile, health checks, tests.
+- **Phase 2 ✅** — JD upload (PDF/DOCX/paste), AI analysis → weighted skill map, edit + approve.
+- **Phase 3 ✅** — AI topic breakdown, deterministic roadmap scheduler, lazy learning content, progress.
+- **Phase 4 ✅** — MCQ generation + validation, server-authoritative scoring (85% + core-concept safeguard), autosave/resume, results.
+- **Phase 5 ✅** — server-sourced dashboard + analytics (Recharts), readiness, per-skill progress, score trends.
+- **Phase 6 ✅** — Playwright persistence E2E, clean security review, Docker deployment, full docs.
 
 ## License
 

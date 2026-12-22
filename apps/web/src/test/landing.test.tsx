@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LandingPage } from '@/pages/LandingPage';
@@ -14,8 +14,26 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 
+// The WebGL scene needs a GL context jsdom doesn't provide; stub it out. The
+// reduced-motion path below avoids it anyway, but this keeps the test robust.
+vi.mock('@/landing/canvas/SceneCanvas', () => ({ SceneCanvas: () => null }));
+
+beforeAll(() => {
+  // Force prefers-reduced-motion so the static fallback renders (no WebGL).
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: query.includes('reduce'),
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  }));
+});
+
 describe('Phase 1 — web foundation', () => {
-  it('renders the landing hero with the brand promise', () => {
+  it('renders the landing with the brand promise and launch CTA', () => {
     render(
       <MemoryRouter>
         <AuthProvider>
@@ -23,9 +41,11 @@ describe('Phase 1 — web foundation', () => {
         </AuthProvider>
       </MemoryRouter>,
     );
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      /prove you're ready/i,
-    );
-    expect(screen.getByRole('link', { name: /start preparing free/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /prove you['’]?re\s+ready/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('link', { name: /launch rivaro/i }).length,
+    ).toBeGreaterThan(0);
   });
 });

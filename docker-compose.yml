@@ -1,0 +1,58 @@
+# Rivaro — portable local/self-hosted stack.
+#
+#   docker compose up --build            # api + web (uses hosted Supabase + your AI)
+#   docker compose --profile ai up       # also run a local Ollama for AI
+#
+# Database + Auth are Supabase (external) — set DATABASE_URL / SUPABASE_* in
+# apps/api/.env. See docs/DEPLOYMENT.md for a fully-local Postgres alternative.
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file:
+      - apps/api/.env
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      # When the `ai` profile is active, reach Ollama by service name.
+      # (Comment out to keep whatever OLLAMA_BASE_URL your .env sets.)
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://localhost:11434}
+    ports:
+      - '4000:4000'
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:4000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Public (anon) values only — baked into the bundle at build time.
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:4000}
+    ports:
+      - '8080:80'
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  # Optional local AI — only started with `--profile ai`.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ['ai']
+    ports:
+      - '11434:11434'
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  ollama:

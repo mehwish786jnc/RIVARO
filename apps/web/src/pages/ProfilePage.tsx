@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { UserCog } from 'lucide-react';
 import { UpdateProfileSchema, type UpdateProfileInput } from '@rivaro/shared';
 import { useProfile, useUpdateProfile } from '@/features/auth/useProfile';
+import { PageHeader } from '@/components/PageHeader';
 import { Spinner } from '@/components/Spinner';
 import { Alert } from '@/components/Alert';
 
@@ -33,19 +35,40 @@ export function ProfilePage() {
     setSaved(true);
   }
 
+  const initials =
+    profile?.fullName
+      ?.trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase())
+      .join('') || profile?.email?.[0]?.toUpperCase() || '—';
+
   return (
     <div className="mx-auto max-w-xl space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold text-white">Profile &amp; settings</h1>
-        <p className="mt-1 text-slate-400">Manage your account details.</p>
-      </header>
+      <PageHeader
+        kicker="Account"
+        icon={UserCog}
+        title="Profile & settings"
+        subtitle="Manage your account details."
+      />
 
       {isLoading ? (
         <div className="card">
           <Spinner label="Loading…" />
         </div>
       ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="card space-y-4" noValidate>
+        <>
+          <div className="card flex items-center gap-4">
+            <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand-gradient font-display text-xl font-bold text-ink-950 shadow-glow-sm">
+              {initials}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-white">{profile?.fullName || 'Your account'}</p>
+              <p className="truncate text-sm text-slate-400">{profile?.email}</p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit(onSubmit)} className="card space-y-4" noValidate>
           {saved ? <Alert variant="success">Profile saved.</Alert> : null}
           {updateProfile.isError ? <Alert variant="error">Could not save. Try again.</Alert> : null}
 
@@ -84,7 +107,8 @@ export function ProfilePage() {
           >
             {updateProfile.isPending ? 'Saving…' : 'Save changes'}
           </button>
-        </form>
+          </form>
+        </>
       )}
     </div>
   );

@@ -19,7 +19,18 @@ export function createApp(): Express {
   app.use(helmet());
   app.use(
     cors({
-      origin: env.webOrigins,
+      // In development, accept any localhost/127.0.0.1 port so Vite picking an
+      // alternate port (5174, 5175, …) never breaks the app. Production uses the
+      // strict WEB_ORIGIN allowlist.
+      origin: env.isProd
+        ? env.webOrigins
+        : (origin, cb) => {
+            if (!origin || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+              cb(null, true);
+            } else {
+              cb(null, false);
+            }
+          },
       credentials: true,
     }),
   );
