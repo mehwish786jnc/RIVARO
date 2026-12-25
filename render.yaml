@@ -1,0 +1,73 @@
+# Rivaro on Render — free tier, no credit card.
+#
+# Blueprint for a one-click deploy of the whole app:
+#   - rivaro-api : Express API (Docker), free web service
+#   - rivaro-web : React SPA, free static site
+# Database + auth stay on Supabase. AI uses Groq's free hosted API.
+#
+# Deploy: Render Dashboard → New → Blueprint → pick this repo. Then set the
+# `sync: false` secrets in the dashboard (see docs/DEPLOY_RENDER.md).
+#
+# NOTE: the .onrender.com subdomain must be globally unique. If Render cannot
+# give the exact names below, it appends a suffix — then update the API's
+# WEB_ORIGIN and the web's VITE_API_BASE_URL to the real URLs and redeploy.
+
+services:
+  # ─── API ───────────────────────────────────────────────────────────────────
+  - type: web
+    name: rivaro-api
+    runtime: docker
+    plan: free
+    region: frankfurt            # closest Render region to Supabase eu-west-1
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .             # repo root (pnpm workspace + @rivaro/shared)
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: AI_PROVIDER
+        value: groq
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: GROQ_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: AI_TIMEOUT_MS
+        value: "120000"
+      - key: AI_MAX_RETRIES
+        value: "1"
+      - key: WEB_ORIGIN
+        value: https://rivaro-web.onrender.com
+      # Secrets — set these in the Render dashboard (never committed):
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+
+  # ─── Web (static SPA) ────────────────────────────────────────────────────────
+  - type: web
+    name: rivaro-web
+    runtime: static
+    buildCommand: npm i -g pnpm@10.22.0 && pnpm install --frozen-lockfile --filter "@rivaro/web..." && pnpm --filter @rivaro/web build
+    staticPublishPath: apps/web/dist
+    autoDeploy: true
+    # Public client values only (safe to inline) — baked into the bundle at build:
+    envVars:
+      - key: VITE_SUPABASE_URL
+        value: https://qqxwmvftirraymbqihwe.supabase.co
+      - key: VITE_SUPABASE_ANON_KEY
+        value: sb_publishable_xymyYP17LLGsyM5fF042pw_RJQPitW6
+      - key: VITE_API_BASE_URL
+        value: https://rivaro-api.onrender.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

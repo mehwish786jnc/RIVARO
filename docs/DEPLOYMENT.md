@@ -12,10 +12,11 @@ Rivaro ships as two deployable units plus managed services:
 The recommended, portable path is **Docker + docker-compose**. A managed-PaaS path
 (Render/Cloudflare) is documented at the end as an alternative.
 
-> **Live deployment:** the actual hosted stack runs on **Fly.io** (API + web +
-> a private Ollama VM, with Supabase for DB/auth). Follow
-> [DEPLOY_FLY.md](DEPLOY_FLY.md) for the exact, current runbook. The Docker and
-> PaaS options below remain valid for other targets.
+> **Live deployment (free, no credit card):** the hosted stack runs on
+> **Render** (API web service + web static site) with **Groq** for AI and
+> Supabase for DB/auth. Follow [DEPLOY_RENDER.md](DEPLOY_RENDER.md). A paid,
+> self-hosted-Ollama alternative on **Fly.io** is in [DEPLOY_FLY.md](DEPLOY_FLY.md).
+> The Docker and PaaS options below remain valid for other targets.
 
 ---
 

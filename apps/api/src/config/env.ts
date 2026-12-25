@@ -28,10 +28,17 @@ const EnvSchema = z.object({
   SUPABASE_ANON_KEY: z.string().min(1),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
 
-  // AI provider (Ollama during development).
-  AI_PROVIDER: z.enum(['ollama']).default('ollama'),
+  // AI provider. `ollama` (local, self-hosted) for development; `groq` (hosted,
+  // free API) for deployments without a self-hosted model. The rest of the app
+  // depends only on the AIProvider interface, so this switch is the only choice.
+  AI_PROVIDER: z.enum(['ollama', 'groq']).default('ollama'),
   OLLAMA_BASE_URL: z.string().url().default('http://localhost:11434'),
   OLLAMA_MODEL: z.string().min(1).default('llama3'),
+  // Groq (OpenAI-compatible). GROQ_API_KEY is required only when AI_PROVIDER=groq
+  // (validated at provider construction, not here, so dev without a key still boots).
+  GROQ_API_KEY: z.string().min(1).optional(),
+  GROQ_BASE_URL: z.string().url().default('https://api.groq.com/openai/v1'),
+  GROQ_MODEL: z.string().min(1).default('llama-3.3-70b-versatile'),
   AI_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
   AI_MAX_RETRIES: z.coerce.number().int().min(0).default(1),
 
