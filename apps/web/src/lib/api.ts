@@ -8,7 +8,12 @@ import { supabase } from './supabase';
  */
 export const api = axios.create({
   baseURL: `${env.VITE_API_BASE_URL}/api`,
-  timeout: 150_000, // AI endpoints can be slow
+  // AI endpoints are slow: a generation can take one attempt (~80s on a local
+  // model) plus a corrective retry. Keep this ABOVE the API's worst case
+  // (AI_TIMEOUT_MS × (1 + AI_MAX_RETRIES) = 120s × 2 = 240s) so a legitimately
+  // slow generation completes and a real failure surfaces as the server's
+  // error envelope rather than a generic browser timeout.
+  timeout: 255_000,
 });
 
 api.interceptors.request.use(async (config) => {

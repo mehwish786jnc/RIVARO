@@ -33,7 +33,7 @@ const EnvSchema = z.object({
   OLLAMA_BASE_URL: z.string().url().default('http://localhost:11434'),
   OLLAMA_MODEL: z.string().min(1).default('llama3'),
   AI_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
-  AI_MAX_RETRIES: z.coerce.number().int().min(0).default(2),
+  AI_MAX_RETRIES: z.coerce.number().int().min(0).default(1),
 
   // CORS — comma-separated list of allowed web origins.
   WEB_ORIGIN: z.string().default('http://localhost:5173'),

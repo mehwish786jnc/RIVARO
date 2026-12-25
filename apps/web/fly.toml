@@ -1,0 +1,32 @@
+# rivaro-web — Rivaro React SPA (built by Vite, served by nginx) on Fly.io.
+#
+# Build context MUST be the repo root. Deploy from the repo root with -c:
+#     fly deploy -c apps/web/fly.toml
+#
+# Vite inlines VITE_* values at BUILD time, so they are baked into the bundle and
+# passed here as build args. These are PUBLIC client values only (the Supabase
+# anon/publishable key and public URLs) — never a server secret. If the API or
+# Supabase URL changes, update these and redeploy.
+
+app = "rivaro-web"
+primary_region = "lhr"
+
+[build]
+  dockerfile = "apps/web/Dockerfile"
+
+  [build.args]
+    VITE_SUPABASE_URL = "https://qqxwmvftirraymbqihwe.supabase.co"
+    VITE_SUPABASE_ANON_KEY = "sb_publishable_xymyYP17LLGsyM5fF042pw_RJQPitW6"
+    VITE_API_BASE_URL = "https://rivaro-api.fly.dev"
+
+[http_service]
+  internal_port = 80
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 256

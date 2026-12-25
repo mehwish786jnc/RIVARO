@@ -1,0 +1,35 @@
+# rivaro-api — Rivaro Express API on Fly.io.
+#
+# Build context MUST be the repo root (the pnpm workspace + @rivaro/shared
+# resolve from there), so always deploy from the repo root with -c:
+#     fly deploy -c apps/api/fly.toml
+#
+# All real config (DATABASE_URL, SUPABASE_*, OLLAMA_BASE_URL, WEB_ORIGIN, …) is
+# injected as Fly SECRETS, never committed here. See docs/DEPLOY_FLY.md.
+
+app = "rivaro-api"
+primary_region = "lhr"
+
+[build]
+  dockerfile = "apps/api/Dockerfile"
+
+[http_service]
+  internal_port = 4000
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  # Keep one instance warm so the site is responsive and the healthcheck passes
+  # (API boot is cheap; this avoids a cold start on every visit).
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "3s"
+    grace_period = "15s"
+    method = "get"
+    path = "/healthz"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 512

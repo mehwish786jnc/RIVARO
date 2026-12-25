@@ -1,0 +1,52 @@
+# rivaro-ollama — PRIVATE Ollama inference server on Fly.io.
+#
+# SECURITY: this app has NO public IP. It is reachable only by other apps in the
+# same Fly org over the private network, through Fly Proxy, at:
+#     http://rivaro-ollama.flycast:11434
+# Never allocate a public IP for this app and never add a TLS/HTTP handler that
+# would expose it to the internet — an open Ollama endpoint is remote code/data
+# exposure.
+#
+# Deploy from the repo root:
+#     fly deploy -c fly/ollama/fly.toml
+# The model is pulled once into the persistent volume (see docs/DEPLOY_FLY.md).
+
+app = "rivaro-ollama"
+primary_region = "lhr"   # closest Fly region to Supabase eu-west-1
+
+[build]
+  image = "ollama/ollama"
+
+[env]
+  # Bind to all interfaces so the private-network service can reach it.
+  OLLAMA_HOST = "0.0.0.0:11434"
+  # Keep the model resident in RAM between requests while the machine is up.
+  OLLAMA_KEEP_ALIVE = "30m"
+
+[mounts]
+  # Model weights persist here, so a pulled model survives restarts/auto-stop.
+  source = "ollama_models"
+  destination = "/root/.ollama"
+
+# Internal-only TCP service exposed via Fly Proxy on the PRIVATE network only
+# (flycast). Fly Proxy auto-starts the machine on an incoming private request and
+# auto-stops it when idle — near-zero cost while nobody is generating. Because
+# there is no public IP and no ports stanza beyond the internal one, this is not
+# reachable from the internet.
+[[services]]
+  internal_port = 11434
+  protocol = "tcp"
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[services.ports]]
+    port = 11434
+
+[[vm]]
+  # Performance (dedicated) CPUs with 8 GB RAM — enough to run llama3 (8B) on CPU.
+  # To go faster later, change to a GPU machine (needs Fly GPU access); to cut
+  # cost, drop cpus. Auto-stop above means you pay mainly while generating.
+  cpu_kind = "performance"
+  cpus = 2
+  memory_mb = 8192
